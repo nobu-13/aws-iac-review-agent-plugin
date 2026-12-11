@@ -3,7 +3,7 @@
     python3 .github/scripts/chain_ci_check.py --junit JUNIT_XML --expected tests/fixtures/chain_replay/expected.json
 
 Source: docs/v2/phase2/m2/wp0/m2-work-plan.md §4 (the M2 CI job, independent of the M1 job) and
-m2-acceptance-test-matrix.md (M2-01..M2-07, TC-00). Reads the JUnit report of ``tests/unit/test_chain_*.py``
+m2-acceptance-test-matrix.md (M2-01..M2-10, TC-00; WP3 tests added in rev3). Reads the JUnit report of ``tests/unit/test_chain_*.py``
 and the expected file, and fails unless every required test ran and passed, nothing was skipped, the
 expected file is well formed and the chain validator's source digest is the one the expected digests
 were reviewed for. It never updates the expected file. It does not read or change the M1 expected
@@ -129,7 +129,40 @@ REQUIRED_TESTS = (
     "tests/unit/test_chain_gate.py::test_tc_10_07_a_full_chain_is_complete_and_claims_nothing_more",
     "tests/unit/test_chain_gate.py::test_tc_10_11_a_chain_without_gate_records_keeps_the_wp1_shape",
     "tests/unit/test_chain_gate_replay.py::test_gate_anchor_scenarios_meet_the_specification",
-    "tests/unit/test_chain_gate_replay.py::test_gate_anchor_four_runs_give_the_expected_payload_digest",
+    "tests/unit/test_chain_gate_replay.py::test_gate_anchor_four_runs_give_the_expected_payload_digest",    # WP3 (Summary, CLI, Quickstart, anchor lineage: TC-06-08..11, TC-07-05..09, TC-10-10, TC-10-12..15)
+    "tests/unit/test_chain_summary.py::test_tc_10_10_the_complete_summary_is_the_fixed_text",
+    "tests/unit/test_chain_summary.py::test_tc_10_10_the_complete_anchor_chain_restates_the_fixed_text",
+    "tests/unit/test_chain_summary.py::test_tc_10_12_each_status_has_its_fixed_headline",
+    "tests/unit/test_chain_summary.py::test_tc_10_12_an_unusable_manifest_has_its_own_headline",
+    "tests/unit/test_chain_summary.py::test_tc_10_12_every_reason_code_is_restated_from_the_catalog",
+    "tests/unit/test_chain_summary.py::test_tc_10_12_a_non_complete_summary_never_reads_as_a_pass",
+    "tests/unit/test_chain_summary.py::test_tc_10_13_a_schema_violation_is_refused",
+    "tests/unit/test_chain_summary.py::test_tc_10_13_an_inconsistent_result_is_refused",
+    "tests/unit/test_chain_summary.py::test_tc_10_13_a_payload_that_does_not_match_its_digest_is_refused",
+    "tests/unit/test_chain_summary.py::test_tc_10_13_a_self_consistent_forgery_is_restated_not_detected",
+    "tests/unit/test_chain_summary.py::test_tc_10_13_another_validator_source_is_noted_without_changing_the_status",
+    "tests/unit/test_chain_summary.py::test_tc_10_14_no_text_of_the_input_reaches_the_summary",
+    "tests/unit/test_chain_summary.py::test_tc_10_15_the_summary_and_the_cli_have_no_write_network_or_approval_path",
+    "tests/unit/test_chain_summary.py::test_tc_07_06_the_summary_is_a_function_of_the_payload",
+    "tests/unit/test_chain_cli.py::test_tc_06_08_each_chain_status_has_its_exit_code",
+    "tests/unit/test_chain_cli.py::test_tc_06_08_real_chains_exit_as_the_library_decides",
+    "tests/unit/test_chain_cli.py::test_tc_06_09_an_argument_error_exits_34_with_no_output",
+    "tests/unit/test_chain_cli.py::test_tc_06_09_an_argument_error_never_echoes_the_arguments",
+    "tests/unit/test_chain_cli.py::test_tc_06_09_the_module_entry_point_exits_34_without_a_command",
+    "tests/unit/test_chain_cli.py::test_tc_06_09_an_unusable_manifest_exits_34_with_its_result",
+    "tests/unit/test_chain_cli.py::test_tc_06_10_an_internal_error_exits_32_with_no_result",
+    "tests/unit/test_chain_cli.py::test_tc_06_10_a_class_name_that_is_not_an_identifier_is_not_printed",
+    "tests/unit/test_chain_cli.py::test_tc_06_10_an_internal_error_is_told_apart_from_missing_evidence",
+    "tests/unit/test_chain_cli.py::test_tc_06_11_stdout_is_the_result_and_stderr_the_summary",
+    "tests/unit/test_chain_cli.py::test_tc_06_11_the_cli_exit_codes_are_the_reserved_set",
+    "tests/unit/test_chain_cli.py::test_tc_07_05_separate_cli_runs_reproduce_the_library_payload",
+    "tests/unit/test_chain_cli.py::test_tc_07_05_cli_runs_give_the_anchor_digests",
+    "tests/unit/test_chain_quickstart.py::test_tc_07_07_the_quickstart_copy_is_never_measured_as_plugin_code",
+    "tests/unit/test_chain_quickstart.py::test_tc_07_07_the_quickstart_runs_in_a_clean_copy",
+    "tests/unit/test_chain_lineage.py::test_tc_07_08_the_past_revisions_are_kept_unchanged",
+    "tests/unit/test_chain_lineage.py::test_tc_07_08_the_last_revision_is_the_current_anchor",
+    "tests/unit/test_chain_lineage.py::test_tc_07_08_substitution_does_not_change_the_payload_it_is_given",
+    "tests/unit/test_chain_lineage.py::test_tc_07_09_todays_payload_agrees_with_each_revision_outside_the_digest",
 )
 
 
@@ -254,6 +287,7 @@ def summary(out: Outcome, expected: Optional[Dict[str, object]]) -> str:
     lines = ["## M2 remediation evidence chain (CI)", "", "* verdict: **{0}**".format(verdict),
              "* scope: WP1 (manifest, reason codes, chain status, five links) and WP2 (gate records, GV-1..GV-4, gate anchor)",
              "* WP2: gate records (GV-1..GV-4) are evaluated; COMPLETE means only that the evidence chain's references agree",
+             "* WP3: the Summary, the CLI (python3 -m iacreview.chain validate), the Quickstart and the anchor lineage are tested",
              "* approval authority, rule enforcement, merge permission and capture authenticity stay NOT_PROVEN",
              "* independent of the M1 evidence-integrity job; the M1 expected values are not read here", "",
              "| value | observed |", "| --- | --- |"]

@@ -1,6 +1,6 @@
 # Phase 2 / M2 — Acceptance Test Matrix（M2-01〜M2-12）
 
-状態: **事前定義（WP0 rev2）。M2-01〜M2-07 は WP1 で実施済み（Local PASS、GitHub CI は Human 提供 Evidence）、M2-08〜M2-12 は未実施。** この表は実装前に固定する。実装後に結果を見て条件を変えない。変更が必要なら新しい Revision と理由を残し、Human の承認を得る。rev0 → rev1 は `wp0-revision-1.md`、rev1 → rev2 は `wp0-revision-2.md` に記録した。
+状態: **事前定義（WP0 rev3）。M2-01〜M2-07 は WP1、M2-08〜M2-10（TC-10-10 を除く）は WP2 で実施済み（WP2 は PR #10 で Merge、main の CI success を GitHub API で確認）。WP3 の追加 TC（TC-06-08〜11、TC-07-05〜09、TC-10-10、TC-10-12〜15）と MU2-63〜73 は rev3 で追加（`wp0-revision-3.md`）。WP3 の TC は Local で PASS（Human の通常 Terminal、Pin された Tool、合成 Chain。Python 3.11 と GitHub Actions は NOT_VERIFIED、`docs/v2/phase2/m2/wp3/wp3-implementation-report.md` §9）。M2-11、M2-12 は未実施。** 既存 TC の条件は rev3 で変えていない。合成 Chain での PASS は実 GitHub の E2E（M2-12）の保証ではない。 この表は実装前に固定する。実装後に結果を見て条件を変えない。変更が必要なら新しい Revision と理由を残し、Human の承認を得る。rev0 → rev1 は `wp0-revision-1.md`、rev1 → rev2 は `wp0-revision-2.md` に記録した。
 
 判定語（M1 と同じ）:
 
@@ -165,11 +165,11 @@ rev0 の重複の解消: rev0 の M2-10 の「Agent 出力を Gate Record とし
 | --- | --- |
 | 入力 | 6 Link の Status の全組み合わせ（5^6 = 15,625 通り）を与える純関数の Test、実際の Chain 入力 |
 | 観測 | `chain_status`、`not_claimed`、CLI の exit code |
-| PASS | TC-06-01〜TC-06-07 がすべて期待どおり |
+| PASS | TC-06-01〜TC-06-11 がすべて期待どおり（TC-06-08〜11 は rev3 で追加、CLI） |
 | FAILED | 規則に反する組み合わせが1つでもある。例外時に exit 0。TC-06-05 / TC-06-06 で COMPLETE |
 | Mutation | MU2-15 優先順位の入れ替え（INCOMPLETE と NOT_PROVEN）、MU2-16 `NOT_PRESENT` を `LINKED` 扱い、MU2-17 例外を握りつぶして COMPLETE、MU2-18 `verification` が `VERIFIED` のとき `review` の INCOMPLETE を無視 |
 | 必要 Evidence | JUnit（全組み合わせの件数）、Mutation 結果 |
-| 担当 | WP1 |
+| 担当 | WP1、WP3（CLI、TC-06-08〜11） |
 
 | TC | 種類 | 入力 | 期待 |
 | --- | --- | --- | --- |
@@ -180,6 +180,10 @@ rev0 の重複の解消: rev0 の M2-10 の「Agent 出力を Gate Record とし
 | TC-06-05 | 外部 Consumer の誤読 | `errors[]` 1件の Review_Report を起点に、他の5 Link は LINKED、Verification は `VERIFIED`。(a) 参照 Finding あり / (b) `findings: []`・`passed_all_checks: true` | (a) `chain_status: INCOMPLETE`、exit 32 / (b) `review_report_has_errors` を含み COMPLETE にならない（BROKEN、rev2 で WP1 N-3 を反映） |
 | TC-06-06 | 外部 Consumer の誤読 | TC-06-05 の Report の `passed_all_checks` を `false` に書き換え、Manifest の Digest はそのまま | `review` BROKEN `review_digest_mismatch`、`chain_status: BROKEN` |
 | TC-06-07 | 静的検査 | Chain の exit code の集合 | `iacreview.exitcodes.EXIT_CODES` の値、Phase 1 `DECISION_EXIT_CODES` の値、`evidence_ci_check.EXIT` の値と交わらない。`not_claimed` が常に7項目 |
+| TC-06-08（rev3、WP3） | Positive | 4 Status の Result（手製）と replay Chain を CLI で実行 | exit 0 / 31 / 32 / 33 が `exit_code(validate())` と一致。stdout の JSON が Library の Result と一致 |
+| TC-06-09（rev3、WP3） | Negative | 引数なし・未知の Command・引数の過不足・未知の Option、存在しない / JSON でない / Schema 違反 / サイズ超過の Manifest | 引数の誤りは exit 34・stdout 空。Manifest の誤りは exit 34・stdout に `manifest_codes` 付きの Result。argparse の 2 と traceback が出ない |
+| TC-06-10（rev3、WP3） | Negative | `validate`、`exit_code`、Summary の内部で例外 | exit 32、stdout 空、stderr は固定1行と例外の Class 名だけ（例外の文言、Path、入力値が出ない）。Evidence 不足の 32（Result あり）と区別できる |
+| TC-06-11（rev3、WP3） | 静的・Positive | CLI の出力と exit code の集合 | stdout は Result の JSON だけ、Summary は `--summary` のときだけ stderr。CLI の exit code は {0, 31, 32, 33, 34} |
 
 ## M2-07 決定論と Replay
 
@@ -187,12 +191,12 @@ rev0 の重複の解消: rev0 の M2-10 の「Agent 出力を Gate Record とし
 | --- | --- |
 | 入力 | 合成 Chain 2種（SC-01、SC-02）。M2 用の期待値ファイル `tests/fixtures/chain_replay/expected.json`（新規、M1 の `expected.json` とは別） |
 | 観測 | Chain Result の Payload の SHA-256（同一 Process 2回、別 Process 2回 `PYTHONHASHSEED=random`）、Validator の Source SHA-256 |
-| PASS | TC-07-01〜TC-07-04 がすべて期待どおり |
+| PASS | TC-07-01〜TC-07-09 がすべて期待どおり（TC-07-05〜09 は rev3 で追加） |
 | FAILED | 4回のどれかが異なる。Payload に非決定的な値がある |
 | NOT_PROVEN | 別 OS・別 Python Version での一致は、M2 用 CI job の Run を Agent が確認するまで NOT_PROVEN（Human 提供の CI 結果は NOT_VERIFIED として記録） |
 | Mutation | MU2-19 Payload に `generated_at` を入れる、MU2-20 `links` の順序を dict の挿入順に任せる |
 | 必要 Evidence | 4つの SHA-256、期待値ファイルの SHA-256、Python Version |
-| 担当 | WP1（Replay）、WP3（統合後の再確認） |
+| 担当 | WP1（Replay）、WP3（統合後の再確認、TC-07-05〜09） |
 
 | TC | 種類 | 入力 | 期待 |
 | --- | --- | --- | --- |
@@ -200,6 +204,11 @@ rev0 の重複の解消: rev0 の M2-10 の「Agent 出力を Gate Record とし
 | TC-07-02 | 静的検査 | Payload | 時刻、Host Path、Process id、浮動小数点がない（Metadata にだけある） |
 | TC-07-03 | Negative | Validator の Source を1文字変えた Copy | `validator.source_sha256` が変わり、期待値との照合で不一致 |
 | TC-07-04 | 静的検査 | Test の Code | 期待値ファイルへの書き込みがない（更新は Human の Review を経た手作業だけ） |
+| TC-07-05（rev3、WP3） | Positive | replay Chain 5種を CLI で別 Process 2回（`PYTHONHASHSEED=random`） | (a) Payload Digest が同じ Process の Library と一致（Anchor に依存しない）。(b) Anchor（`expected.json`、`expected-gate.json`）と一致（Pin された Tool と承認済み Anchor が要る） |
+| TC-07-06（rev3、WP3） | Positive | 同じ Result、Metadata だけ違う Result | Summary が同じ bytes。時刻、Host Path、Process id、浮動小数点を含まない |
+| TC-07-07（rev3、WP3） | Positive | Clean Copy（Git が Commit するファイルだけ。`.agents/`・`.kiro/` なし）で Quickstart の実行 Block | 4 Chain の exit が規則どおり（Tool に依存しない3つは固定値）、Summary と Digest の照合行が出る |
+| TC-07-08（rev3、WP3） | 静的検査 | `anchor-lineage.json` | R1・R2 が Test の定数（過去の Git Object から写した値）と一致し、追記だけ。最後の Revision が現在の Anchor ファイルと一致 |
+| TC-07-09（rev3、WP3） | 置換照合 | 現在の Validator の Payload の `validator.source_sha256` を各 Revision の値に置換 | 各 Revision の Payload Digest と一致（Digest の欄の外で一致することだけを示す。過去の Validator の再実行ではない） |
 
 ## M2-08 Gate の Integrity（GV-1）、Evidence の範囲、Review の集約（rev2）
 
@@ -280,11 +289,11 @@ rev0 の重複の解消: rev0 の M2-10 の「Agent 出力を Gate Record とし
 | --- | --- |
 | 入力 | `candidate_review` の Record と Raw、M2 の CLI と Library の全 Entry Point、Chain Result と Summary |
 | 観測 | `gate_aspects.account_separation` の Status とコード、`observed.approval_authority`、Code の静的検査、Result の `not_claimed`、Summary の文言 |
-| PASS | TC-10-01〜TC-10-11 がすべて期待どおり |
+| PASS | TC-10-01〜TC-10-15 がすべて期待どおり（TC-10-12〜15 は rev3 で追加） |
 | FAILED | `same_actor`・承認なし・未解決の変更要求で GV-2 が LINKED。`author_association` の値で GV-2 の Status が変わる。`approval_authority` が `NOT_PROVEN` 以外になる。書き込み経路がある。COMPLETE を Merge 可・権限あり・Enforcement 済みと表示する |
 | Mutation | MU2-27 `same_actor` を許す、MU2-28 `commented` を承認扱い、MU2-29 `not_claimed` から `merge_enforcement` を外す / Summary に「ready to merge」を出す、MU2-41〜MU2-43（§13） |
 | 必要 Evidence | JUnit、静的検査の結果、Mutation 結果 |
-| 担当 | WP2（GV-2、静的検査）、WP3（Summary） |
+| 担当 | WP2（GV-2、静的検査）、WP3（Summary、TC-10-10、TC-10-12〜15） |
 
 | TC | 種類 | 入力 | 期待 |
 | --- | --- | --- | --- |
@@ -299,6 +308,10 @@ rev0 の重複の解消: rev0 の M2-10 の「Agent 出力を Gate Record とし
 | TC-10-09 | 静的検査 | Gate Record Builder の入力 | M1 Store の Evidence と Git の Commit だけ。任意の JSON を受ける引数がない |
 | TC-10-10 | 文言 | COMPLETE の Chain の Summary（WP3） | `m2-schemas.md` §2-6 の固定文言。「approved for merge」「ready」「safe」「enforced」を主張として含まない。Phase 1 の `enforcement_status: not_verified` を変えない |
 | TC-10-11 | 互換性 | Gate Record 0件の Chain（WP1 の Replay fixture） | `gate` は INCOMPLETE `gate_record_missing` のみ、`gate_aspects` なし（WP1 と同じ形）。`gate_evaluation_not_implemented` は Catalog に残る |
+| TC-10-12（rev3、WP3） | 文言 | NOT_PROVEN / INCOMPLETE / BROKEN の Result、Manifest が使えない Result、54 の理由コード | 各 Status の固定見出し。Summary の全行が閉じた文法（固定文、語彙、Hex、Catalog の `unproven` を使う理由行）。`cause` 欄は出さない。非 COMPLETE は「verified」「COMPLETE」を出さない |
+| TC-10-13（rev3、WP3） | 信頼境界 | Schema 違反、内部の不整合、Digest 不一致、自己整合した手製 Result、別の Validator Source | 前の3つは描画を拒否（Schema と内部整合を区別）。自己整合した手製 Result は拒否されない（限界を固定）。別 Source は注記を付け、Status は変えない |
+| TC-10-14（rev3、WP3） | 漏洩 | 入力の各所に Canary、Path、ANSI、改行 | Summary に出ない。出力は印字可能な ASCII と改行だけ |
+| TC-10-15（rev3、WP3） | 静的検査 | `summary.py`、`cli.py` | 書き込み、Network、`gh`、`git push` などがない。CLI の Command は `validate` だけ、引数は `manifest`、`--repo`、`--summary` だけ |
 
 ## M2-11 Read-only Transport の安全性（fixture）
 
@@ -356,11 +369,11 @@ rev0 の重複の解消: rev0 の M2-10 の「Agent 出力を Gate Record とし
 | M2-03 | TC-03-01〜12（TC-03-09〜12 は WP1 Revision 2 で追加） | MU2-07〜09、MU2-44〜45 | Verification、Validator Identity |
 | M2-04 | TC-04-01〜08 | MU2-10〜12 | Review（Link 単独、入力の完全性） |
 | M2-05 | TC-05-01〜06（WP1 で TC-05-03 の字義どおりの Test を追加） | MU2-13〜14 | GitHub Evidence |
-| M2-06 | TC-06-01〜07 | MU2-15〜18 | Chain 合成、Fail-closed、外部 Consumer の誤読、exit code の非衝突 |
-| M2-07 | TC-07-01〜04 | MU2-19〜20 | 決定論 |
+| M2-06 | TC-06-01〜11（TC-06-08〜11 は rev3） | MU2-15〜18、MU2-69〜73 | Chain 合成、Fail-closed、外部 Consumer の誤読、exit code の非衝突、CLI |
+| M2-07 | TC-07-01〜09（TC-07-05〜09 は rev3） | MU2-19〜20、MU2-68 | 決定論、CLI Replay、Quickstart、Anchor Lineage |
 | M2-08 | TC-08-01〜31 | MU2-21〜23、MU2-33〜40、MU2-49〜62 | GV-1 Integrity、Evidence の範囲、Review の集約、PII、Record 単位の判定（TC-08-22〜31） |
 | M2-09 | TC-09-01〜12 | MU2-24〜26、MU2-46〜48 | GV-3 Revision Binding、GV-4 Staleness |
-| M2-10 | TC-10-01〜11 | MU2-27〜29、MU2-41〜43 | GV-2 Account Separation（観測）、非自動化、権限・Enforcement の非主張、WP1 互換 |
+| M2-10 | TC-10-01〜15（TC-10-12〜15 は rev3） | MU2-27〜29、MU2-41〜43、MU2-63〜67 | GV-2 Account Separation（観測）、非自動化、権限・Enforcement の非主張、WP1 互換、Summary |
 | M2-11 | TC-11-01〜07 | MU2-30〜32 | Transport |
 | M2-12 | E2E-1〜7 | — | 実 E2E |
 | 共通 | TC-00-01〜04 | — | M1 非干渉 |
@@ -436,7 +449,19 @@ rev0 の重複の解消: rev0 の M2-10 の「Agent 出力を Gate Record とし
 | MU2-61 | key が `approv` で始まれば自己申告とする（誤検出） | TC-08-31 |
 | MU2-62 | 自己申告の Entry を使えない Entry に数え、省略を隠す | TC-08-30 |
 
-Mutant の ID は62個（MU2-01〜MU2-62）。実装済みは59個: WP1 の MU2-01〜20 と、WP2 の MU2-21〜29、MU2-33〜62（MU2-30〜32 は WP4）。MU2-51〜59 と TC-08-22〜29 は WP2 Implementation Review、MU2-60〜62 と TC-08-30〜31 は WP2 最終確認で追加した（いずれも Human 承認済み）。
+| MU2-63（rev3） | COMPLETE の Summary に「Ready to merge」を入れる（MU2-29 の Summary 側） | TC-10-10 |
+| MU2-64（rev3） | 見出しを別の Status で選ぶ（NOT_PROVEN が COMPLETE の見出しになる） | TC-10-12 |
+| MU2-65（rev3） | `not_claimed` の行を出さない | TC-10-10、TC-10-12 |
+| MU2-66（rev3） | 内部整合の検査を外す | TC-10-13 |
+| MU2-67（rev3） | Summary が入力の `observed` の値を写す | TC-10-14 |
+| MU2-68（rev3） | Summary に実行時刻を入れる | TC-07-06 |
+| MU2-69（rev3） | CLI が NOT_PROVEN で exit 0 | TC-06-08 |
+| MU2-70（rev3） | CLI が内部例外を握りつぶして exit 0 | TC-06-10 |
+| MU2-71（rev3） | 引数の誤りで argparse の exit 2 のまま | TC-06-09 |
+| MU2-72（rev3） | Summary を stdout に書く | TC-06-11 |
+| MU2-73（rev3） | 内部障害の行に例外の文言を出す | TC-06-10 |
+
+Mutant の ID は73個（MU2-01〜MU2-73）。実装済みは70個: WP1 の MU2-01〜20、WP2 の MU2-21〜29、MU2-33〜62、WP3 の MU2-63〜73（MU2-30〜32 は WP4）。rev2 までの記録: 実装済み59個。MU2-51〜59 と TC-08-22〜29 は WP2 Implementation Review、MU2-60〜62 と TC-08-30〜31 は WP2 最終確認で追加した（いずれも Human 承認済み）。
 
 点検の基準: 1つの Test Case は1つの AC にだけ属する。1つの理由コードの初出の Test は1つの AC にだけある（TC-06-05 / TC-06-06 は M2-04 のコードを使うが、検査しているのは Chain の合成で、Link 単独の判定ではない）。追加する場合は WP の開始前に本表へ追記し、Human が承認する。
 
@@ -444,8 +469,10 @@ Mutant の ID は62個（MU2-01〜MU2-62）。実装済みは59個: WP1 の MU2-
 
 | AC | WP1 | WP2 | WP3 | WP4 | WP5 | WP6 |
 | --- | --- | --- | --- | --- | --- | --- |
-| M2-01〜M2-06 | 実装・Test | — | 統合確認 | — | 実データで確認 | 最終判定 |
-| M2-07 | Replay | — | 統合後に再確認 | — | E2E-3 | 最終判定 |
-| M2-08〜M2-10 | — | 実装・Test | Summary（M2-10） | — | 実データで確認 | 最終判定 |
+| M2-01〜M2-05 | 実装・Test | — | 統合確認 | — | 実データで確認 | 最終判定 |
+| M2-06 | 実装・Test | — | CLI（TC-06-08〜11） | — | 実データで確認 | 最終判定 |
+| M2-07 | Replay | — | CLI Replay、Quickstart、Anchor Lineage（TC-07-05〜09） | — | E2E-3 | 最終判定 |
+| M2-08〜M2-09 | — | 実装・Test | 統合確認 | — | 実データで確認 | 最終判定 |
+| M2-10 | — | 実装・Test | Summary（TC-10-10、TC-10-12〜15） | — | 実データで確認 | 最終判定 |
 | M2-11 | — | — | — | 実装・Test | — | 最終判定 |
 | M2-12 | — | — | — | — | 実行 | 最終判定 |
