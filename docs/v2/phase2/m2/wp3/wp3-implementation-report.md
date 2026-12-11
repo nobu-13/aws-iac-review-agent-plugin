@@ -1,6 +1,7 @@
 # Phase 2 / M2 / WP3 — Implementation Report（Chain Result、Summary、利用手順）
 
-* 状態: **ローカル実装・検証、Anchor 適用まで。** Commit、Push、PR、Merge はしていない。Anchor（`expected.json`、`expected-gate.json`、Lineage R3）は Human の条件付き承認により §9 のとおり適用した。GitHub Actions の結果は NOT_VERIFIED
+* 状態（現在）: **Draft PR #11、未 Merge。** Branch `feature/phase2-m2-wp3` の HEAD `01862e3a` で CI Run 48784409652 の Required Check 10件が PASS（§11）。Merge は Human の最終承認待ち
+* 状態（§1〜§10 の記録時点、履歴として保持）: ローカル実装・検証、Anchor 適用まで。当時は Commit、Push、PR、Merge をしておらず、GitHub Actions の結果は NOT_VERIFIED だった。Anchor（`expected.json`、`expected-gate.json`、Lineage R3）は Human の条件付き承認により §9 のとおり適用した
 * 範囲の注意: 本書の検証はすべて**合成 Chain**（`tests/unit/chain_synth.py`、合成の GitHub 応答）に対するもの。実 GitHub の E2E（WP5）の保証ではない。Approval Authority、Ruleset Enforcement、Merge Readiness、Raw の真正性は NOT_PROVEN のまま
 * 設計基準: `docs/v2/phase2/m2/wp0/wp0-revision-3.md`（Final Design Review 92/100、Human 承認）
 * Branch / Baseline: `feature/phase2-m2-wp3`、`13ffd2adddb5625cb6a7ba5969a5c1dd26275406`（upstream は Human 承認のうえ解除）
@@ -132,3 +133,52 @@ Human 提供の結果（Agent は `summary.json` を直接読んでいない）:
 * 新規 Test の所要時間は Sandbox で約13秒（Tool の再計算なし）。Tool がある環境では Validator の実行が約40回増える。1回1〜3秒とすると Apple M5 で約1〜2分、macOS Intel（約3.3倍）で約3〜7分の増加。Intel / Python 3.9 の上限90分（見積もり約54分）に収まる見込み
 * Chain Job（ubuntu、Python 3.11、上限30分）は、Chain Test（WP2 で約4.5分）に新規 Test と Mutant 11件（各数秒）が加わる
 * Required Check の名前、Workflow、Timeout、Branch Protection は変えていない
+
+## 11. Post-PR CI Acceptance
+
+§1〜§10 は PR 作成前の記録で、書き換えていない。本節は PR 作成後の CI の結果を記録する。
+
+### 11-1. 対象
+
+| 項目 | 値 |
+| --- | --- |
+| PR | #11（Draft、Open、未 Merge）。Base `main` `13ffd2ad`、Head `feature/phase2-m2-wp3` |
+| Commit | `dc978062`（WP3 本体、`feat(chain): add WP3 summary CLI and anchor lineage`）、`01862e3a`（`fix(ci): use Ubuntu 24.04 runner for Python 3.9`） |
+| CI Run | 48784409652（`pull_request`、Head `01862e3a719ef1005b52193eac11eb854ebd10c7`、run attempt 1、conclusion success） |
+| 確認方法 | GitHub REST API（Run と Job の Status・Conclusion・時刻・Runner Label）。Job Log は認証が要るため Agent は読んでいない。Log の内容（Python の Patch Version、Lint の件数）は Human 提供 |
+
+### 11-2. Required Check（main の Branch Protection が要求する10件）
+
+| Check | Conclusion | 所要時間 | Runner Label |
+| --- | --- | --- | --- |
+| tests (ubuntu-latest, Python 3.9) | success | 24分 | `ubuntu-24.04` |
+| tests (ubuntu-latest, Python 3.11) | success | 36分 | `ubuntu-latest` |
+| tests (ubuntu-latest, Python 3.13) | success | 28分 | `ubuntu-latest` |
+| tests (macos-15-intel, Python 3.9) | success | 85分（上限90分） | `macos-15-intel` |
+| tests (macos-latest, Python 3.11) | success | 20分 | `macos-latest` |
+| tests (macos-latest, Python 3.13) | success | 24分 | `macos-latest` |
+| remediation evidence chain (M2) | success | 11分 | `ubuntu-latest` |
+| evidence integrity (M1) | success | 1分 | `ubuntu-latest` |
+| determinism (PYTHONHASHSEED=random) | success | 1分 | `ubuntu-latest` |
+| repository hygiene | success | 1分未満 | `ubuntu-latest` |
+
+10件すべて success。各 Test Job の「Run the test suite with the coverage floor」（`--cov-fail-under=80`）と「Run the benchmark」の Step も success。
+
+Python 3.11 は CI の2つの Job（Ubuntu、macOS）と Chain Job で PASS した（§9 までの NOT_VERIFIED を解消）。
+
+### 11-3. Ubuntu / Python 3.9
+
+* 経緯: Run 48733419155（Head `dc978062`）で `tests (ubuntu-latest, Python 3.9)` が失敗した。`ubuntu-latest` が Ubuntu 26.04 になり、`actions/setup-python` が CPython 3.9 を取得できず、Test は実行されなかった
+* 修正（`01862e3a`）: `runs-on: ${{ matrix.runner || matrix.os }}` とし、この組み合わせだけ `runner: ubuntu-24.04`。Check 名は `matrix.os` から作るので `tests (ubuntu-latest, Python 3.9)` のまま。Branch Protection、Required Check、他の組み合わせ、Timeout、Coverage Floor は不変。`tests/unit/test_ci.py` に4件の Test を追加した
+* 結果: Job の Runner Label は `ubuntu-24.04`（API で確認）、Job は success。Python のバージョンは 3.9.25（Human 提供、Job Log の値）
+
+### 11-4. Advisory lint
+
+`lint (advisory)` は failure（Required Check ではない、`continue-on-error` の Advisory Job）。Ruff 40件、mypy 12件で、main の Baseline と同じ件数（Human 提供、Job Log の値）。main の `13ffd2ad`（Run 41385720200）でも同じ Job は failure だった。WP3 による増加はない。
+
+### 11-5. 残る確認事項と制約
+
+* 実 GitHub の E2E（WP5、M2-12）、Approval Authority、Ruleset Enforcement、Merge Readiness、Evidence（Raw）の真正性: NOT_PROVEN のまま。CI の PASS は合成 Chain に対する検証の PASS であり、これらを示さない
+* macOS Intel / Python 3.9 の所要時間は85分で、上限90分に近い。今後 Test が増えると Timeout の可能性がある（今回は Timeout を変更していない）
+* `dc978062` の Author / Committer の noreply アドレスは `97753529+nobu-13@…`（GitHub の User id 297753529 と一致しない）。履歴は書き換えていない。`01862e3a` 以降は `297753529+nobu-13@users.noreply.github.com`
+* PR #11 は Draft のまま。Merge は Human の最終承認による

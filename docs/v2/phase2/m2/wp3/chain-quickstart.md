@@ -1,6 +1,7 @@
 # Remediation Evidence Chain — Quickstart (synthetic chains only)
 
-* Scope: `iacreview/chain/` (Phase 2 M2, WP1–WP3). Status: implemented on a branch, **not committed**, not released
+* Scope: `iacreview/chain/` (Phase 2 M2, WP1–WP3). Status: committed on the branch `feature/phase2-m2-wp3` (Draft PR #11),
+  **not merged**, not released
 * What this shows: build four synthetic evidence chains from the committed fixtures, validate each with the
   CLI `python3 -m iacreview.chain validate`, read the exit code and the human Summary, and compare the result
   digest with the reviewed Regression Anchor
