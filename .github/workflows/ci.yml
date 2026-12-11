@@ -74,7 +74,9 @@ defaults:
 jobs:
   test:
     name: tests (${{ matrix.os }}, Python ${{ matrix.python-version }})
-    runs-on: ${{ matrix.os }}
+    # `matrix.os` names the check (branch protection requires these names); `matrix.runner`, when an `include`
+    # entry sets it, is the image the job actually runs on. Only Ubuntu / Python 3.9 sets it (see below).
+    runs-on: ${{ matrix.runner || matrix.os }}
     # 60 minutes for every combination, except the one that sets `timeout-minutes`
     # in its `include` entry below (the Intel macOS runner with Python 3.9).
     timeout-minutes: ${{ matrix.timeout-minutes || 60 }}
@@ -103,6 +105,15 @@ jobs:
             # processes, which cost the most here. Only this combination gets
             # the longer limit; the suite and its coverage floor are unchanged.
             timeout-minutes: 90
+          - os: ubuntu-latest
+            python-version: "3.9"
+            # Runs on Ubuntu 24.04, not on the image `ubuntu-latest` points to.
+            # PR #11 (run 48733419155): `ubuntu-latest` is Ubuntu 26.04, for which
+            # actions/python-versions publishes no CPython 3.9, so `setup-python`
+            # failed before any test ran. The check keeps its name
+            # `tests (ubuntu-latest, Python 3.9)`, which branch protection requires;
+            # 3.9 on Linux is still tested, on the newest image that has a 3.9 build.
+            runner: ubuntu-24.04
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

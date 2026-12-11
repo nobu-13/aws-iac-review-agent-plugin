@@ -1625,3 +1625,91 @@ def test_the_evidence_check_runs_even_after_a_test_failure(workflow: Dict[str, A
 
 def test_the_hygiene_job_runs_the_public_preflight(workflow: Dict[str, Any]) -> None:
     assert any("python3 .github/scripts/public_preflight.py" in c for c in run_commands(workflow, HYGIENE_JOB))
+
+
+# ---------------------------------------------------------------------------
+# PR #11 runner compatibility: Ubuntu / Python 3.9 runs on ubuntu-24.04 under its required check name
+# ---------------------------------------------------------------------------
+
+#: The check names branch protection on ``main`` requires (GitHub API, branch protection of main, PR #11).
+REQUIRED_CHECK_NAMES: Set[str] = {
+    "evidence integrity (M1)", "repository hygiene", "determinism (PYTHONHASHSEED=random)",
+    "tests (macos-15-intel, Python 3.9)", "tests (macos-latest, Python 3.11)", "tests (macos-latest, Python 3.13)",
+    "tests (ubuntu-latest, Python 3.9)", "tests (ubuntu-latest, Python 3.11)", "tests (ubuntu-latest, Python 3.13)",
+    "remediation evidence chain (M2)",
+}
+#: Combination -> the image it runs on. Only Ubuntu / Python 3.9 differs from its ``os`` label.
+EXPECTED_RUNNERS: Dict[Tuple[str, str], str] = {
+    ("ubuntu-latest", "3.9"): "ubuntu-24.04",
+    ("ubuntu-latest", "3.11"): "ubuntu-latest",
+    ("ubuntu-latest", "3.13"): "ubuntu-latest",
+    ("macos-15-intel", "3.9"): "macos-15-intel",
+    ("macos-latest", "3.11"): "macos-latest",
+    ("macos-latest", "3.13"): "macos-latest",
+}
+
+
+def expanded_matrix(matrix: Dict[str, Any]) -> Dict[Tuple[str, str], Dict[str, Any]]:
+    """Each combination with the keys GitHub gives it: an ``include`` entry that matches an existing combination
+    on ``os`` and ``python-version`` adds its other keys to it; one that matches none adds a new combination."""
+    out: Dict[Tuple[str, str], Dict[str, Any]] = {}
+    operating_systems = [str(value) for value in matrix.get("os", [])]
+    versions = [str(value) for value in matrix.get("python-version", [])]
+    for system in operating_systems:
+        for version in versions:
+            out[(system, version)] = {"os": system, "python-version": version}
+    for entry in matrix.get("exclude", []) or []:
+        out.pop((str(entry.get("os")), str(entry.get("python-version"))), None)
+    for entry in matrix.get("include", []) or []:
+        key = (str(entry["os"]), str(entry["python-version"]))
+        merged = dict(out.get(key, {"os": key[0], "python-version": key[1]}))
+        merged.update({k: v for k, v in entry.items() if k not in ("os", "python-version")})
+        out[key] = merged
+    return out
+
+
+def runner_of(job: Dict[str, Any], combination: Dict[str, Any]) -> str:
+    """The image ``runs-on`` resolves to for one combination (the expression this workflow uses)."""
+    assert job["runs-on"] == "${{ matrix.runner || matrix.os }}"
+    return str(combination.get("runner") or combination["os"])
+
+
+def check_name_of(job: Dict[str, Any], combination: Dict[str, Any]) -> str:
+    return str(job["name"]).replace("${{ matrix.os }}", str(combination["os"])).replace(
+        "${{ matrix.python-version }}", str(combination["python-version"]))
+
+
+def test_ubuntu_python_39_runs_on_ubuntu_2404(workflow: Dict[str, Any]) -> None:
+    job = job_of(workflow, MATRIX_JOB)
+    combination = expanded_matrix(matrix_of(workflow, MATRIX_JOB))[("ubuntu-latest", "3.9")]
+    assert runner_of(job, combination) == "ubuntu-24.04"
+    runners = [e for e in matrix_of(workflow, MATRIX_JOB).get("include", []) if "runner" in e]
+    assert runners == [{"os": "ubuntu-latest", "python-version": "3.9", "runner": "ubuntu-24.04"}]
+
+
+def test_the_matrix_check_names_are_the_required_ones(workflow: Dict[str, Any]) -> None:
+    job = job_of(workflow, MATRIX_JOB)
+    assert job["name"] == "tests (${{ matrix.os }}, Python ${{ matrix.python-version }})"
+    names = {check_name_of(job, c) for c in expanded_matrix(matrix_of(workflow, MATRIX_JOB)).values()}
+    assert "tests (ubuntu-latest, Python 3.9)" in names and "tests (ubuntu-24.04, Python 3.9)" not in names
+    gate_names = {str(job_of(workflow, j)["name"]) for j in GATE_JOBS if j != MATRIX_JOB}
+    assert names | gate_names == REQUIRED_CHECK_NAMES
+
+
+def test_the_matrix_keeps_six_combinations_and_their_runners(workflow: Dict[str, Any]) -> None:
+    job = job_of(workflow, MATRIX_JOB)
+    expanded = expanded_matrix(matrix_of(workflow, MATRIX_JOB))
+    assert set(expanded) == set(EXPECTED_RUNNERS) == matrix_combinations(matrix_of(workflow, MATRIX_JOB))
+    assert {key: runner_of(job, c) for key, c in expanded.items()} == EXPECTED_RUNNERS
+
+
+def test_the_runner_change_keeps_the_timeouts_and_the_gates(workflow: Dict[str, Any]) -> None:
+    expanded = expanded_matrix(matrix_of(workflow, MATRIX_JOB))
+    timeouts = {key: int(c.get("timeout-minutes", DEFAULT_MATRIX_TIMEOUT_MINUTES)) for key, c in expanded.items()}
+    assert timeouts == effective_matrix_timeouts(matrix_of(workflow, MATRIX_JOB))
+    assert {k: t for k, t in timeouts.items() if t != DEFAULT_MATRIX_TIMEOUT_MINUTES} == {SLOW_COMBINATION: SLOW_MATRIX_TIMEOUT_MINUTES}
+    assert "--cov-fail-under={0}".format(COVERAGE_FLOOR) in coverage_command(workflow)
+    for name in GATE_JOBS:
+        job = job_of(workflow, name)
+        assert not job.get("continue-on-error", False), name
+        assert not any(step.get("continue-on-error", False) for step in steps_of(workflow, name)), name
