@@ -1,4 +1,4 @@
-"""Mutation harness for the Remediation Evidence Chain (Phase 2 M2: WP1 MU2-01..20, WP2 MU2-21..29 and MU2-33..62). Not a test module.
+"""Mutation harness for the Remediation Evidence Chain (Phase 2 M2: WP1 MU2-01..20, WP2 MU2-21..29 and MU2-33..62, WP3 MU2-63..73). Not a test module.
 
     python3 tests/mutation/chain_mutants.py [--json OUT]
 
@@ -30,6 +30,8 @@ L = U + "test_chain_links.py::"
 S = U + "test_chain_status.py::"
 R = U + "test_chain_replay.py::"
 G = U + "test_chain_gate.py::"
+SU = U + "test_chain_summary.py::"
+CL = U + "test_chain_cli.py::"
 
 
 @dataclass(frozen=True)
@@ -285,6 +287,48 @@ MUTANTS: Tuple[Mutant, ...] = (
            ((C + "gate.py", "                out.self_declared = True\n",
              '                out.self_declared = True\n                out.unusable[str(entry.get("kind"))] = out.unusable.get(str(entry.get("kind")), 0) + 1\n'),),
            (G + "test_g_13a_the_primary_cause_is_not_doubled_by_a_secondary_missing_code",), "a self-declaration must never weaken the gate"),
+    # WP3: the Summary (summary.py) and the CLI (cli.py). MU2-63 is the Summary side of MU2-29.
+    Mutant("MU2-63", "the COMPLETE Summary says ready to merge (MU2-29, Summary side)",
+           ((C + "summary.py", "    st.COMPLETE: \"Evidence chain verified (references agree). \" + LIMIT,",
+             "    st.COMPLETE: \"Evidence chain verified (references agree). Ready to merge. \" + LIMIT,"),),
+           (SU + "test_tc_10_10_the_complete_summary_is_the_fixed_text",), "the COMPLETE Summary must be the fixed text"),
+    Mutant("MU2-64", "the headline is chosen for another status (NOT_PROVEN reads as COMPLETE)",
+           ((C + "summary.py", "        lines.append(HEADLINES[status])",
+             "        lines.append(HEADLINES[st.COMPLETE if status == st.NOT_PROVEN else status])"),),
+           (SU + "test_tc_10_12_each_status_has_its_fixed_headline",), "each status must have its own headline"),
+    Mutant("MU2-65", "the not-claimed line is left out",
+           ((C + "summary.py", "    lines.append(NOT_CLAIMED_LINE)\n", ""),),
+           (SU + "test_tc_10_10_the_complete_summary_is_the_fixed_text", SU + "test_tc_10_12_each_status_has_its_fixed_headline"),
+           "every Summary must list what the chain never claims"),
+    Mutant("MU2-66", "the internal consistency check is removed",
+           ((C + "summary.py", "    return ResultCheck(consistency=tuple(_consistency(result)))", "    return ResultCheck()"),),
+           (SU + "test_tc_10_13_an_inconsistent_result_is_refused",), "an inconsistent result must be refused"),
+    Mutant("MU2-67", "the Summary copies observed values of the input",
+           ((C + "summary.py", "            lines.append(\"Gate observation: approval_authority NOT_PROVEN (constant; never decided by the chain)\")",
+             "            lines.append(\"Gate observation: \" + str([e.get(\"observed\") for e in payload[\"links\"]]))"),),
+           (SU + "test_tc_10_14_no_text_of_the_input_reaches_the_summary",), "no text of the input may reach the Summary"),
+    Mutant("MU2-68", "the Summary shows the run time",
+           ((C + "summary.py", "payload[\"validator\"][\"source_sha256\"][:12]))",
+             "payload[\"validator\"][\"source_sha256\"][:12]) + \" at \" + str(result[\"metadata\"][\"generated_at\"]))"),),
+           (SU + "test_tc_07_06_the_summary_is_a_function_of_the_payload",), "the Summary must depend on the payload only"),
+    Mutant("MU2-69", "the CLI exits 0 for NOT_PROVEN",
+           ((C + "cli.py", "        code = validator.exit_code(result)",
+             "        code = 0 if result[\"payload\"][\"chain_status\"] == st.NOT_PROVEN else validator.exit_code(result)"),),
+           (CL + "test_tc_06_08_each_chain_status_has_its_exit_code",), "NOT_PROVEN must exit 31"),
+    Mutant("MU2-70", "the CLI swallows an internal error and exits 0",
+           ((C + "cli.py", "        sys.stderr.write(internal_error_line(exc))\n        return EXIT_INTERNAL_ERROR\n    try:",
+             "        return 0\n    try:"),),
+           (CL + "test_tc_06_10_an_internal_error_exits_32_with_no_result",), "an internal error must exit 32"),
+    Mutant("MU2-71", "an argument error keeps the argparse exit code 2",
+           ((C + "cli.py", "        raise SystemExit(EXIT_INPUT_INVALID)", "        raise SystemExit(2)"),),
+           (CL + "test_tc_06_09_an_argument_error_exits_34_with_no_output",), "an argument error must exit 34"),
+    Mutant("MU2-72", "the Summary is written to stdout next to the result",
+           ((C + "cli.py", "            sys.stderr.write(note)", "            sys.stdout.write(note)"),),
+           (CL + "test_tc_06_11_stdout_is_the_result_and_stderr_the_summary",), "stdout must carry the result only"),
+    Mutant("MU2-73", "the internal error line prints the exception message",
+           ((C + "cli.py", "        name if _CLASS_NAME.match(name) else \"Exception\", PROG)",
+             "        (name if _CLASS_NAME.match(name) else \"Exception\") + \": \" + str(exc), PROG)"),),
+           (CL + "test_tc_06_10_an_internal_error_exits_32_with_no_result",), "no exception message may reach stderr"),
 )
 
 COPY = ("iacreview", "skills", "rules", "tests/unit", "tests/conftest.py", "tests/remediation_bench", "tests/fixtures/chain_replay",

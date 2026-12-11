@@ -1,6 +1,6 @@
 # Phase 2 / M2 — WP1〜WP6 の計画（依存関係、完了条件、必要 Evidence）
 
-* 状態: **WP0 の計画 rev1（rev2 で WP2 の行を更新。`wp0-revision-2.md`）。WP1 は完了（Human 承認、GitHub CI は Human 提供 Evidence）。WP2 以降は未実施**
+* 状態: **WP0 の計画 rev1（rev2 で WP2 の行、rev3 で WP3 の行と状態を更新。`wp0-revision-2.md`、`wp0-revision-3.md`）。WP1 は完了（PR #9）。WP2 は完了（PR #10、Merge Commit `13ffd2ad`、main の CI Run 41385720200 success。いずれも GitHub API で確認）。WP3 は実装中（Branch `feature/phase2-m2-wp3`）。WP4 以降は未実施**
 * 共通: 各 WP の完了条件に `m2-scope-and-baseline.md` §5 の RG-1〜RG-9 と `m2-acceptance-test-matrix.md` §12 の TC-00-01〜04 を含める。各 WP の開始と完了で Human の承認を得る（`development-workflow.md`）。Commit は WP ごとに Human 承認後
 * 新規 Code の配置（D-1 で採用）: `iacreview/chain/`（新 Package）。Test は `tests/unit/test_chain_*.py`、期待値は `tests/fixtures/chain_replay/`。既存 Package と Test は変更しない（F-1〜F-7）
 
@@ -48,7 +48,7 @@ WP4 は WP1〜WP3 と並行できる（共有するのは M1 Collector と `proc
 
 | 項目 | 内容 |
 | --- | --- |
-| 対象 AC | M2-06、M2-07 の再確認、M2-10（TC-10-09、Summary） |
+| 対象 AC | M2-06、M2-07 の再確認、M2-10（TC-10-10、Summary。rev3 で TC-10-09 から訂正）。rev3 の追加 TC と Mutant は `wp0-revision-3.md` §3 |
 | 作るもの | Library API（§5 の C1）、Summary の固定文言、Clean Checkout での Quickstart（合成 Chain）。新 CLI（C2）は §5 の比較に基づく Human の判断が出たら作る |
 | 注意 | M1 の `final_report.py` は変更しない（Final Report の bytes が変わり RG-1 が FAILED になる）。Chain の表示は新しい Module に置く |
 | 開始前の Human 決定 | 新 CLI の採否（§5）、Summary の文言 |
@@ -138,11 +138,12 @@ OSS 利用者の導入手順の比較（合成 Chain の検証まで。Tool は�
 
 | ID | 事項 | 状況 |
 | --- | --- | --- |
-| D-1 | `iacreview/chain/` の配置 | 決定（採用）。新 CLI は §5 の比較の後に判断（未決、WP3 開始前） |
+| D-1 | `iacreview/chain/` の配置 | 決定（採用）。新 CLI は C1 + C2（`validate` のみ）に決定（WP3 Final Design Review、`wp0-revision-3.md` §1） |
 | D-2 | Schema の語彙 | 決定（`m2-schemas.md` rev1 で固定）。Exit code 31〜34 は衝突確認済み（Repository 内の検索）、最終確認は WP1 開始前 |
 | D-3 | Revision 不一致は BROKEN、Evidence 不足は NOT_PROVEN | 決定（`m2-schemas.md` §2-2） |
 | D-4 | SC-02 第一候補、Finding の事前確認、第2 Account 任意 | 決定。検証用 Repository の用意は WP5 開始前 |
 | D-5 | M2 専用 CI job | 決定（追加）。`ci.yml` の変更承認は WP1 完了時 |
 | D-6 | Version 方針の Steering 反映 | 保留 |
 | D-7 | P-B の文書改善 | 承認。適用は WP6 |
-| D-8（新） | WP1 の実装開始 | **未承認（停止中）** |
+| D-8 | WP1 の実装開始 | 承認済み（WP1 は完了） |
+| D-9（rev3） | WP3 の設計（C2、Summary、内部障害の exit 32、Anchor Lineage、MU2-63〜73） | 承認済み（Final Design Review 92/100）。既存 Anchor の更新は別途承認 |

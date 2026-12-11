@@ -1,12 +1,14 @@
 """Remediation Evidence Chain (Phase 2 M2): deterministic checks that the artifacts of one remediation agree.
 
-Source: ``docs/v2/phase2/m2/wp0/`` (rev1, Human approved). WP1 scope: the Chain Manifest, the reason
+Source: ``docs/v2/phase2/m2/wp0/`` (rev1..rev3, Human approved). WP1: the Chain Manifest, the reason
 codes and Chain Status, and the subject, contract, review, verification and GitHub-evidence links.
-Gate Records (GV-1..GV-4) are WP2; until then the ``gate`` link is never LINKED.
+WP2: Gate Records (GV-1..GV-4). WP3: the human Summary (:mod:`iacreview.chain.summary`) and a thin CLI
+(:mod:`iacreview.chain.cli`).
 
 Boundaries:
 
-* Library only. No CLI in WP1 (D-1); the exit codes 31..34 are reserved in :mod:`iacreview.chain.status`.
+* Library first (C1, :func:`validate`). The CLI ``python3 -m iacreview.chain validate`` (C2) only wraps it
+  and uses the exit codes 31..34 of :mod:`iacreview.chain.status`. This package does not import the CLI.
 * Offline. Git is read through :mod:`iacreview.remediation.gitsnap`; the GitHub evidence is the M1 store,
   read through :mod:`iacreview.evidence.store` and :mod:`iacreview.evidence.integrity` without change.
 * One-way imports: this package imports ``iacreview.evidence``, ``iacreview.remediation`` and
@@ -30,4 +32,5 @@ from iacreview.chain.status import (  # noqa: F401 - re-exported names
     compose,
     exit_code_for,
 )
+from iacreview.chain.summary import check_result, render  # noqa: F401 - re-exported names
 from iacreview.chain.validator import validate  # noqa: F401 - re-exported name

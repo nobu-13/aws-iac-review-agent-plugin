@@ -341,7 +341,7 @@ GV-4 は Chain の Subject と PR の現在の Head の比較だけを行う。�
 * Result の `not_claimed` は Status によらず常に7項目
 * `gate` Link の `observed.approval_authority` は常に `"NOT_PROVEN"`（定数。Payload に入れても環境に依存しない）
 * 未解決の CHANGES_REQUESTED（`changes_requested_outstanding`）、古い Head への承認だけ（`approval_on_previous_head_only`）、Evidence の欠損のいずれかがあれば、`gate` は LINKED にならず、Chain は COMPLETE にならない
-* Summary（WP3）の COMPLETE の文言は「Evidence chain verified (references agree). Approval authority, rule enforcement and merge readiness are not shown.」に固定し、「approved」「ready」「safe」「enforced」「merge」を単独の主張として使わない（TC-10-09）
+* Summary（WP3）の COMPLETE の文言は「Evidence chain verified (references agree). Approval authority, rule enforcement and merge readiness are not shown.」に固定し、「approved」「ready」「safe」「enforced」「merge」を単独の主張として使わない（TC-10-10。rev3 で TC-10-09 から訂正、`wp0-revision-3.md` §2）
 
 ## 3. Chain Result（`iacreview.chain.result/1`）
 

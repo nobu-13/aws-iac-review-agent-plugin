@@ -183,3 +183,21 @@ def test_the_gate_anchor_statuses_are_fixed_by_the_specification(script: ModuleT
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
     bad = {"scenarios": {n: {"chain_status": "COMPLETE", "manifest_sha256": "a" * 64, "payload_sha256": "b" * 64} for n in script.GATE_SCENARIOS}}
     assert _run(script, tmp_path, [_case(t) for t in script.REQUIRED_TESTS], gate=bad) == 41
+
+
+#: The WP3 test modules: every test in them is required (a new test cannot be left out of the CI check).
+WP3_TEST_FILES = ("tests/unit/test_chain_summary.py", "tests/unit/test_chain_cli.py", "tests/unit/test_chain_quickstart.py",
+                  "tests/unit/test_chain_lineage.py")
+
+
+def test_every_wp3_test_is_required_and_every_required_test_exists(script: ModuleType) -> None:
+    import re
+
+    required = set(script.REQUIRED_TESTS)
+    assert len(required) == len(script.REQUIRED_TESTS)
+    for rel in WP3_TEST_FILES:
+        names = re.findall(r"^def (test_\w+)\(", (ROOT / rel).read_text(encoding="utf-8"), flags=re.MULTILINE)
+        assert names and {rel + "::" + n for n in names} <= required, rel
+    for node in script.REQUIRED_TESTS:
+        file, _, name = node.partition("::")
+        assert ("def " + name + "(") in (ROOT / file).read_text(encoding="utf-8"), node
